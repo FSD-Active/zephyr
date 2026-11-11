@@ -447,10 +447,10 @@ static int ssd1306_suspend(const struct device *dev)
 	};
 
 	/* Turn off supply if pin connected */
-	if (config->supply.port) {
-		gpio_pin_set_dt(&config->supply, 0);
-		k_sleep(K_MSEC(SSD1306_SUPPLY_DELAY));
-	}
+	// if (config->supply.port) {
+	// 	gpio_pin_set_dt(&config->supply, 0);
+	// 	k_sleep(K_MSEC(SSD1306_SUPPLY_DELAY));
+	// }
 
 	return ssd1306_write_bus(dev, cmd_buf, sizeof(cmd_buf), true);
 }
