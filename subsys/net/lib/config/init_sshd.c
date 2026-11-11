@@ -114,7 +114,14 @@ static int save_key(char setting_name[MAX_SETTINGS_NAME],
 		return ret;
 	}
 
-	return settings_save_one(setting_name, config->key_buf, config->key_buf_len);
+	/*
+	 * Store only the exported DER, whose length ssh_keygen_export() returns.
+	 * Saving the whole buffer appends whatever padding follows the key, and the
+	 * DER parser rejects the trailing bytes on reload with
+	 * MBEDTLS_ERR_PK_KEY_INVALID_FORMAT, so the key would survive one boot and
+	 * then fail to load on every subsequent one.
+	 */
+	return settings_save_one(setting_name, config->key_buf, (size_t)ret);
 }
 
 static uint8_t *export_key(const struct net_config_ssh_key *config)
@@ -289,6 +296,13 @@ int net_config_init_sshd(struct net_if *iface,
 		username = NULL;
 	}
 
+	/* The host key identifies the server during the key exchange and is
+	 * needed whichever user authentication method is selected. Assigning it
+	 * only on the public key branch left the index at -1 for password-only
+	 * auth, which ssh_server_start() rejects with -EINVAL.
+	 */
+	priv_key_id = priv_key_config->key_id;
+
 	/* If we have an authorized key, load it and start the server with auth method
 	 * set to public key. Otherwise, start the server with password auth.
 	 */
@@ -300,8 +314,6 @@ int net_config_init_sshd(struct net_if *iface,
 		} else {
 			LOG_INF("Starting SSH server with public key authentication");
 		}
-
-		priv_key_id = priv_key_config->key_id;
 	} else {
 		if (username != NULL) {
 			LOG_INF("Starting SSH server with password authentication as \"%s\" user",
