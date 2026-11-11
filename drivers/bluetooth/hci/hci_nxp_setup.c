@@ -752,6 +752,25 @@ static int fw_upload_uart_reconfig(uint32_t speed, bool flow_control)
 	struct uart_config config;
 	int err;
 
+	/*
+	 * fw_upload_write_data() transmits with uart_poll_out(), which returns as soon as the
+	 * byte has been accepted by the transmit data register. Up to two characters may
+	 * therefore still be shifting out when this function is entered. Reconfiguring the
+	 * UART truncates them, and when those characters belong to the change-speed
+	 * configuration block the Controller rejects the block and never switches baudrate.
+	 * The Host then listens at the secondary speed while the Controller keeps using the
+	 * primary one, which surfaces as "HDR SIG not found". Let the transmitter drain
+	 * before touching the configuration.
+	 */
+	err = uart_config_get(uart_dev, &config);
+	if (err == 0) {
+		/* Four character times, counting 10 bit times per character, plus margin. */
+		k_busy_wait(DIV_ROUND_UP(4U * 10U * USEC_PER_SEC, config.baudrate) + 100U);
+	} else {
+		/* Configuration unavailable: assume the slowest speed the driver uses. */
+		k_busy_wait(DIV_ROUND_UP(4U * 10U * USEC_PER_SEC, 115200U) + 100U);
+	}
+
 	config.baudrate = speed;
 	config.data_bits = UART_CFG_DATA_BITS_8;
 	config.flow_ctrl = flow_control ? UART_CFG_FLOW_CTRL_RTS_CTS : UART_CFG_FLOW_CTRL_NONE;
