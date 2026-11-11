@@ -408,6 +408,16 @@ __weak void clock_init(void)
 	rootCfg.mux = kCLOCK_LPUART2_ClockRoot_MuxSysPll2Out;
 	rootCfg.div = 22;
 	CLOCK_SetRootClock(kCLOCK_Root_Lpuart2, &rootCfg);
+
+	/*
+	 * Configure Lpuart8 (AMD2 BT HCI-UART) using SysPll2 -> 528/22 = 24 MHz
+	 * (crystal-accurate). The CCM reset default is OscRc48MDiv2 (internal RC
+	 * ~24 MHz) whose accuracy is fine for 115200 but not for the 3 Mbaud used
+	 * by the NXP IW612 BT HCI link; 24 MHz / 8 = exactly 3 Mbaud.
+	 */
+	rootCfg.mux = kCLOCK_LPUART8_ClockRoot_MuxSysPll2Out;
+	rootCfg.div = 22;
+	CLOCK_SetRootClock(kCLOCK_Root_Lpuart8, &rootCfg);
 #endif
 
 #ifdef CONFIG_MCUX_FLEXIO
