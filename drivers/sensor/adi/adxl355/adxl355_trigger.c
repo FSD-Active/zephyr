@@ -17,11 +17,18 @@ static void adxl355_thread_cb(const struct device *dev)
 	uint8_t status;
 	int ret;
 
-	/* Clear the status */
+	/* Clear the status.
+	 *
+	 * On a transient bus failure do NOT return early: the GPIO interrupt
+	 * was disabled in the ISR and must be re-armed below, otherwise a
+	 * single failed read permanently kills the trigger and the sensor
+	 * silently degrades to polled operation. Skip the handlers (status is
+	 * unknown) but fall through to the re-enable.
+	 */
 	ret = adxl355_reg_read(dev, ADXL355_STATUS, &status, 1);
 	if (ret < 0) {
 		LOG_ERR("Failed to read status register: %d", ret);
-		return;
+		status = 0U;
 	}
 
 	if ((data->drdy_handler != NULL) && (status & ADXL355_STATUS_DATA_RDY_MSK)) {
@@ -32,7 +39,7 @@ static void adxl355_thread_cb(const struct device *dev)
 		data->act_handler(dev, data->act_trigger);
 	}
 
-	ret = gpio_pin_interrupt_configure_dt(&cfg->interrupt_gpio, GPIO_INT_EDGE_TO_ACTIVE);
+	ret = gpio_pin_interrupt_configure_dt(&cfg->interrupt_gpio, GPIO_INT_LEVEL_ACTIVE);
 	if (ret) {
 		LOG_ERR("Failed to enable interrupt: %d", ret);
 		return;
@@ -144,7 +151,7 @@ int adxl355_trigger_set(const struct device *dev, const struct sensor_trigger *t
 		return ret;
 	}
 
-	ret = gpio_pin_interrupt_configure_dt(&cfg->interrupt_gpio, GPIO_INT_EDGE_TO_ACTIVE);
+	ret = gpio_pin_interrupt_configure_dt(&cfg->interrupt_gpio, GPIO_INT_LEVEL_ACTIVE);
 	if (ret) {
 		LOG_ERR("Failed to enable interrupt: %d", ret);
 		return ret;
@@ -205,7 +212,7 @@ int adxl355_init_interrupt(const struct device *dev)
 #elif defined(CONFIG_ADXL355_TRIGGER_GLOBAL_THREAD)
 	data->work.handler = adxl355_work_cb;
 #endif
-	ret = gpio_pin_interrupt_configure_dt(&cfg->interrupt_gpio, GPIO_INT_EDGE_TO_ACTIVE);
+	ret = gpio_pin_interrupt_configure_dt(&cfg->interrupt_gpio, GPIO_INT_LEVEL_ACTIVE);
 	if (ret) {
 		LOG_ERR("Failed to enable interrupt: %d", ret);
 		return ret;
