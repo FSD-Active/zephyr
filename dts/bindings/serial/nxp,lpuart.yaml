@@ -23,6 +23,16 @@ properties:
       only TX pin is used afterwards and should be configured.
       RX/TX conflicts must be handled on user side.
 
+  nxp,rx-rts-only:
+    type: boolean
+    description: |
+      Restrict hw-flow-control to the receiver: RTS is driven so the peer can be
+      throttled, but the transmitter is not gated on CTS. Only meaningful when
+      hw-flow-control is set. Use where CTS cannot be relied on to become
+      asserted, either because the board does not route the peer's RTS back or
+      because the peer does not drive it in the state the link starts in, and
+      where gating the transmitter on it would therefore deadlock.
+
   nxp,rs485-mode:
     type: boolean
     description: |

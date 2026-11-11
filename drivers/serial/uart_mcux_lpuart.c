@@ -68,6 +68,7 @@ struct mcux_lpuart_config {
 	uint32_t baud_rate;
 	uint8_t flow_ctrl;
 	uint8_t parity;
+	bool rx_rts_only;
 	bool rs485_de_active_low;
 	bool loopback_en;
 	bool single_wire;
@@ -1179,6 +1180,7 @@ static int mcux_lpuart_config_pinctrl(const struct device *dev, uint8_t flow_ctr
 static int mcux_lpuart_config_flowctrl(const struct device *dev, uint8_t flow_ctrl,
 				       lpuart_config_t *uart_config)
 {
+	const struct mcux_lpuart_config *config = dev->config;
 	int ret = 0;
 
 	switch (flow_ctrl) {
@@ -1189,7 +1191,8 @@ static int mcux_lpuart_config_flowctrl(const struct device *dev, uint8_t flow_ct
 		break;
 
 	case UART_CFG_FLOW_CTRL_RTS_CTS:
-		uart_config->enableTxCTS = true;
+		/* nxp,rx-rts-only drives RTS but leaves the transmitter ungated. */
+		uart_config->enableTxCTS = !config->rx_rts_only;
 		uart_config->enableRxRTS = true;
 		break;
 
@@ -1742,6 +1745,7 @@ static const struct mcux_lpuart_config mcux_lpuart_##n##_config = {     \
 	.baud_rate = DT_INST_PROP(n, current_speed),                          \
 	.flow_ctrl = FLOW_CONTROL(n),                                         \
 	.parity = DT_INST_ENUM_IDX(n, parity),                                \
+	.rx_rts_only = DT_INST_PROP(n, nxp_rx_rts_only),                      \
 	.rs485_de_active_low = DT_INST_PROP(n, nxp_rs485_de_active_low),      \
 	.loopback_en = DT_INST_PROP(n, nxp_loopback),                         \
 	.single_wire = DT_INST_PROP(n, single_wire),	                      \
