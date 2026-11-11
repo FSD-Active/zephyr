@@ -320,6 +320,17 @@ static void lpspi_master_setup_native_cs(const struct device *dev, const struct 
 {
 	LPSPI_Type *base = (LPSPI_Type *)DEVICE_MMIO_NAMED_GET(dev, reg_base);
 
+	/* continuous transfer mode is only needed to keep the native chip
+	 * select asserted for the duration of the zephyr xfer. When the CS is a
+	 * GPIO, spi_context handles the CS line instead, and continuous mode
+	 * must be avoided: on LPSPI v1 the last RX word of a continuous command
+	 * is not latched until PCS deasserts, which never happens when PCS is
+	 * not routed to a pad, so the transfer would never complete.
+	 */
+	if (spi_cs_is_gpio(spi_cfg)) {
+		return;
+	}
+
 	/* keep the chip select asserted until the end of the zephyr xfer by using
 	 * continunous transfer mode. If SPI_HOLD_ON_CS is requested, we need
 	 * to also set CONTC in order to continue the previous command to keep CS
